@@ -111,7 +111,7 @@ function CalcSectionClass:IsMouseOver()
 	return mOver
 end
 
-function CalcSectionClass:UpdateSize()
+function CalcSectionClass:UpdateSize(controlsOnly)
 	self.enabled = self.calcsTab:CheckFlag(self)
 	if not self.enabled then
 		self.height = 22
@@ -127,7 +127,7 @@ function CalcSectionClass:UpdateSize()
 		local tempHeight = 0
 		yOffset = yOffset + 22
 		for _, rowData in ipairs(subSec.data) do
-			rowData.enabled = self.calcsTab:CheckFlag(rowData)
+			rowData.enabled = (not controlsOnly or rowData[1].control) and self.calcsTab:CheckFlag(rowData)
 			if rowData.enabled then
 				self.enabled = true
 				local xOffset = 134
@@ -320,8 +320,14 @@ function CalcSectionClass:RaiseOverlay()
 	end
 end
 
+-- Pinned sections show equipped values. Keep their layout while comparing
+-- and restore them when returning to normal Calcs or another tab.
+function CalcSectionClass:IsComparingItems()
+	return self.calcsTab.build.viewMode == "CALCS" and self.calcsTab.itemComparison:IsShown()
+end
+
 function CalcSectionClass:IsMouseInOverlay(cursorX, cursorY)
-	if not self.isOverlay or not self.calcsTab.calcsEnv then return false end
+	if not self.isOverlay or not self.calcsTab.calcsEnv or self:IsComparingItems() then return false end
 	local x = self.overlayX
 	local y = self.overlayY
 	if cursorX < x or cursorX > x + self.width or cursorY < y then return false end
@@ -425,6 +431,7 @@ function CalcSectionClass:HandleOverlayRelease(key)
 end
 
 function CalcSectionClass:DrawOverlay(viewPort, inputEvents)
+	if self:IsComparingItems() then return end
 	local cursorX, cursorY = GetCursorPos()
 	self.overlayBreakdownCell = nil
 

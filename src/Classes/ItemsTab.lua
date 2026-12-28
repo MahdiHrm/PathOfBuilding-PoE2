@@ -494,7 +494,15 @@ holding Shift will put it in the second.]])
 	self.controls.addDisplayItem.label = function()
 		return self.items[self.displayItem.id] and "Save" or "Add to build"
 	end
-	self.controls.editDisplayItem = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.addDisplayItem, "RIGHT" }, { 8, 0, 60, 20 }, "Edit...", function()
+	self.controls.compareDisplayItem = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.addDisplayItem, "RIGHT" }, { 8, 0, 84, 20 }, "Compare", function()
+		self.build.calcsTab.itemComparison:Compare(self.displayItem)
+	end)
+	self.controls.compareDisplayItem.tooltipText = function()
+		local comparison = self.build.calcsTab.itemComparison
+		local other = comparison.first or comparison.second
+		return "Compare with " .. (other and other.name or "your equipped item") .. " in Calcs.\nNeither item will be added or equipped."
+	end
+	self.controls.editDisplayItem = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.compareDisplayItem, "RIGHT" }, { 8, 0, 60, 20 }, "Edit...", function()
 		self:EditDisplayItemText()
 	end)
 	self.controls.removeDisplayItem = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.editDisplayItem, "RIGHT" }, { 8, 0, 60, 20 }, "Cancel", function()
@@ -2121,6 +2129,7 @@ function ItemsTabClass:CreateDisplayItemFromRaw(itemRaw, normalise, itemId)
 		end
 		newItem.id = itemId
 		self:SetDisplayItem(newItem)
+		return newItem
 	end
 end
 
@@ -2777,6 +2786,20 @@ function ItemsTabClass:GetEquippedSlotForItem(item)
 			end
 		end
 	end
+end
+
+-- Tooltips follow the main skill. The Calcs selection can use a different set.
+function ItemsTabClass:GetComparisonSlots(item, other, weaponSet)
+	self:UpdateSockets()
+	weaponSet = weaponSet or self.build.calcsTab.mainEnv and self.build.calcsTab.mainEnv.weaponSet or self.activeItemSet.weaponSet
+	local slots = { }
+	for _, slot in ipairs(self.orderedSlots) do
+		if not slot.inactive and (not slot.weaponSet or slot.weaponSet == weaponSet) and (slot.weaponSet or slot.shown())
+			and self:IsItemValidForSlot(item, slot.slotName) and (not other or self:IsItemValidForSlot(other, slot.slotName)) then
+			t_insert(slots, slot)
+		end
+	end
+	return slots, weaponSet
 end
 
 function ItemsTabClass:GetComparisonSlotNameForItem(item, includeOtherSets)
@@ -4700,15 +4723,7 @@ function ItemsTabClass:AddItemTooltip(tooltip, item, slot, dbMode, maxWidth)
 		end
 		self.build:AddStatComparesToTooltip(tooltip, calcBase, output, header)
 	else
-		self:UpdateSockets()
-		-- Build sorted list of slots to compare with
-		local compareSlots = { }
-		local weaponSet = self.build.calcsTab.mainEnv and self.build.calcsTab.mainEnv.weaponSet or self.activeItemSet.weaponSet
-		for slotName, slot in pairs(self.slots) do
-			if self:IsItemValidForSlot(item, slotName) and not slot.inactive and (not slot.weaponSet or slot.weaponSet == weaponSet) and (slot.weaponSet or slot.shown()) then
-				t_insert(compareSlots, slot)
-			end
-		end
+		local compareSlots, weaponSet = self:GetComparisonSlots(item)
 
 		tooltip:AddLine(14, colorCodes.TIP .. "Tip: Press Ctrl+D"..itemTabHint.." to disable the display of stat differences.")
 

@@ -13,8 +13,10 @@ function formatCalcVal(val, p)
 	return formatNumSep(tostring(round(val, p)))
 end
 
-function formatCalcStr(str, actor, colData)
+-- Comparison can request rounded numbers before locale-specific separators are added.
+function formatCalcStr(str, actor, colData, formatNumber)
 	if not actor then return "" end
+	formatNumber = formatNumber or formatCalcVal
 	str = str:gsub("{output:([%a%.:]+)}", function(c)
 		local ns, var = c:match("^(%a+)%.(%a+)$")
 		if ns then
@@ -26,9 +28,9 @@ function formatCalcStr(str, actor, colData)
 	str = str:gsub("{(%d+):output:([%a%.:]+)}", function(p, c)
 		local ns, var = c:match("^(%a+)%.(%a+)$")
 		if ns then
-			return formatCalcVal(actor.output[ns] and actor.output[ns][var] or 0, tonumber(p))
+			return formatNumber(actor.output[ns] and actor.output[ns][var] or 0, tonumber(p))
 		else
-			return formatCalcVal(actor.output[c] or 0, tonumber(p))
+			return formatNumber(actor.output[c] or 0, tonumber(p))
 		end
 	end)
 	str = str:gsub("{(%d+):mod:([%d,]+)}", function(p, n)
@@ -68,7 +70,7 @@ function formatCalcStr(str, actor, colData)
 		if modType == "MORE" then
 			modTotal = (modTotal - 1) * 100
 		end
-		return formatCalcVal(modTotal, tonumber(p))
+		return formatNumber(modTotal, tonumber(p))
 	end)
 	return str
 end

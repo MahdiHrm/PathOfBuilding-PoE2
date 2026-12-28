@@ -196,6 +196,7 @@ Effective DPS: Curses and enemy properties (such as resistances and status condi
 	self.controls.breakdown = new("CalcBreakdownControl"):CalcBreakdownControl(self)
 
 	self.controls.scrollBar = new("ScrollBarControl"):ScrollBarControl({ "TOPRIGHT", self, "TOPRIGHT" }, { 0, 0, 18, 0 }, 50, "VERTICAL", true)
+	self.itemComparison = new("ItemComparison"):ItemComparison(self)
 	self.powerBuilderInitialized = nil
 	self.nodePowerMaxDepth = 5
 	return self
@@ -264,13 +265,7 @@ function CalcsTabClass:Save(xml)
 	end
 end
 
-function CalcsTabClass:Draw(viewPort, inputEvents)
-	self.x = viewPort.x
-	self.y = viewPort.y
-	self.width = viewPort.width
-	self.height = viewPort.height
-
-	-- Arrange the sections
+function CalcsTabClass:ArrangeSections(viewPort)
 	local baseX = viewPort.x + 4
 	local baseY = viewPort.y + 30
 	local maxCol = m_floor(viewPort.width / (self.colWidth + 8))
@@ -347,10 +342,21 @@ function CalcsTabClass:Draw(viewPort, inputEvents)
 			end
 		end
 	end
+	return maxY - (baseY - 26)
+end
+
+function CalcsTabClass:Draw(viewPort, inputEvents)
+	self.x = viewPort.x
+	self.y = viewPort.y
+	self.width = viewPort.width
+	self.height = viewPort.height
+
+	local comparison = self.itemComparison
+	local contentHeight = comparison:IsShown() and comparison:ArrangeSections(viewPort) or self:ArrangeSections(viewPort)
 	self.controls.scrollBar.height = viewPort.height
-	self.controls.scrollBar:SetContentDimension(maxY - (baseY - 26), viewPort.height)
+	self.controls.scrollBar:SetContentDimension(contentHeight, viewPort.height)
 	for _, section in ipairs(self.sectionList) do
-		if not section.isOverlay then
+		if section.enabled and not section.isOverlay then
 			-- Give sections their actual Y position and let them update
 			section.y = section.y - self.controls.scrollBar.offset
 			section:UpdatePos()
@@ -358,6 +364,7 @@ function CalcsTabClass:Draw(viewPort, inputEvents)
 	end
 	
 	self.controls.search.y = 4 - self.controls.scrollBar.offset
+	comparison.y = 30 - self.controls.scrollBar.offset
 
 	for _, event in ipairs(inputEvents) do
 		if event.type == "KeyDown" then
@@ -369,6 +376,8 @@ function CalcsTabClass:Draw(viewPort, inputEvents)
 				self.build.buildFlag = true
 			elseif event.key == "f" and IsKeyDown("CTRL") then
 				self:SelectControl(self.controls.search)
+			elseif event.key == "v" and IsKeyDown("CTRL") and comparison:IsShown() and not self.selControl then
+				comparison:PasteItem()
 			end
 		end
 	end
@@ -384,6 +393,9 @@ function CalcsTabClass:Draw(viewPort, inputEvents)
 	end
 
 	main:DrawBackground(viewPort)
+	if comparison:IsShown() then
+		comparison:Draw()
+	end
 
 	if not self.displayPinned then
 		self.displayData = nil
